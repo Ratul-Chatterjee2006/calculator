@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scientific Calculator</title>
+  <style>
+    :root{
+      --bg1:#9ce90e;--bg2:#8b5cf6;--bg3:#22c55e;--panel:#0b1220;--accent:#f59e0b;--accent2:#ef4444;--muted:#c7d2fe;--glass: rgba(255,255,255,0.08);
+      --btn:#111827; --btn-hover: rgba(255,255,255,0.09);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));background-size:300% 300%;animation:grad 12s ease infinite;margin:0;padding:24px;color:#f8fafc}
+    @keyframes grad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+    .calculator{width:420px;background:linear-gradient(180deg,var(--panel), #071428);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    .display{background:var(--glass);padding:12px;border-radius:10px;min-height:86px;display:flex;flex-direction:column;gap:6px}
+    .toprow{display:flex;justify-content:space-between;align-items:center}
+    .small{color:var(--muted);font-size:13px}
+    .expr{font-size:18px;min-height:22px;word-break:break-all}
+    .result{font-size:28px;font-weight:600}
+    .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+    button{background:var(--btn);border:1px solid rgba(255,255,255,0.03);color:inherit;padding:12px;border-radius:10px;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(2,6,23,0.4)}
+    button:hover{background:var(--btn-hover)}
+    .op{background:linear-gradient(180deg, rgba(173, 118, 21, 0.18), rgba(245,158,11,0.08));border:1px solid rgba(245,158,11,0.35)}
+    .wide{grid-column: span 2}
+    .accent{background:linear-gradient(90deg,var(--accent2),var(--accent));color:white}
+    .muted{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.02)}
+    .footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+    .history{max-height:120px;overflow:auto;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);font-size:13px}
+    .history-item{padding:6px;border-bottom:1px dashed rgba(255,255,255,0.02)}
+  </style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="Scientific calculator">
+    <div class="display">
+      <div class="toprow">
+        <div class="small">Scientific Calculator</div>
+        <div>
+          <button id="degToggle" class="muted small">DEG</button>
+        </div>
+      </div>
+      <div id="expr" class="expr" aria-live="polite"></div>
+      <div id="result" class="result" aria-live="assertive">0</div>
+    </div>
+
+    <div class="grid" id="buttons">
+      <button class="muted" data-action="mc">MC</button>
+      <button class="muted" data-action="mr">MR</button>
+      <button class="muted" data-action="mplus">M+</button>
+      <button class="muted" data-action="mminus">M-</button>
+      <button class="muted" data-action="clear">C</button>
+      <button class="muted" data-action="del">DEL</button>
+
+      <button data-value="(" class="muted">(</button>
+      <button data-value=")" class="muted">)</button>
+      <button data-value="pi" class="muted">π</button>
+      <button data-value="e" class="muted">e</button>
+      <button data-action="sqrt">√</button>
+      <button data-action="pow" class="op">xʸ</button>
+
+      <button data-action="sin">sin</button>
+      <button data-action="cos">cos</button>
+      <button data-action="tan">tan</button>
+      <button data-action="ln">ln</button>
+      <button data-action="log">log</button>
+      <button data-action="fact">n!</button>
+
+      <button data-value="7">7</button>
+      <button data-value="8">8</button>
+      <button data-value="9">9</button>
+      <button data-value="/" class="op">÷</button>
+      <button data-action="pow2">x²</button>
+      <button data-action="inv">1/x</button>
+
+      <button data-value="4">4</button>
+      <button data-value="5">5</button>
+      <button data-value="6">6</button>
+      <button data-value="*" class="op">×</button>
+      <button data-value="^" class="op">^</button>
+      <button data-action="mod">mod</button>
+
+      <button data-value="1">1</button>
+      <button data-value="2">2</button>
+      <button data-value="3">3</button>
+      <button data-value="-" class="op">−</button>
+      <button data-action="plusminus">±</button>
+      <button data-action="percent">%</button>
+
+      <button data-value="0" class="wide">0</button>
+      <button data-value="." class="wide">.</button>
+      <button data-value="+" class="op">+</button>
+      <button data-action="equals" class="accent">=</button>
+    </div>
+
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+      <div style="flex:1">
+        <div class="history" id="history" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="footer">Tip: Use the buttons or type on your keyboard. Trig functions follow the selected angle mode.</div>
+  </div>
+
+  <script>
+    (function(){
+      const exprEl = document.getElementById('expr');
+      const resultEl = document.getElementById('result');
+      const historyEl = document.getElementById('history');
+      const degToggle = document.getElementById('degToggle');
+      let angleMode = 'DEG'; // or 'RAD'
+      let memory = 0;
+      let current = '';
+
+      function refresh(){
+        exprEl.textContent = current || ' ';
+        // preview only when valid; otherwise keep last result
+        try{
+          const val = current ? evaluateExpression(current) : 0;
+          if(Number.isFinite(val)) { resultEl.textContent = formatNumber(val); lastGood = resultEl.textContent; }
+        }catch(e){ /* suppress preview errors */ }
+      }
+
+
+      let lastGood = '0';
+      function formatNumber(n){
+        if (Number.isFinite(n)){
+          if (Math.abs(n) < 1e-6) return String(n.toPrecision(6));
+          if (Math.abs(n) > 1e12) return n.toExponential(6);
+          return parseFloat(n.toFixed(12)).toString();
+        }
+        return String(n);
+      }
+
+      function pushHistory(expr,res){
+        const it = document.createElement('div');
+        it.className='history-item';
+        it.textContent = expr + ' = ' + res;
+        historyEl.prepend(it);
+      }
+
+      document.getElementById('buttons').addEventListener('click', (e)=>{
+        const btn = e.target.closest('button');
+        if(!btn) return;
+        const v = btn.getAttribute('data-value');
+        const action = btn.getAttribute('data-action');
+        if(v !== null){ current += v; refresh(); return; }
+        handleAction(action);
+      });
+
+      function handleAction(a){
+        switch(a){
+          case 'clear': current=''; refresh(); break;
+          case 'del': current = current.slice(0,-1); refresh(); break;
+          case 'equals':
+            try{
+              const val = evaluateExpression(current);
+              const out = formatNumber(val);
+              pushHistory(current, out);
+              current = String(val);
+              resultEl.textContent = out;
+              lastGood = out;
+            }catch(e){
+              resultEl.textContent = 'Error';
+            }
+            break;
+          case 'sin': current += 'sin('; refresh(); break;
+          case 'cos': current += 'cos('; refresh(); break;
+          case 'tan': current += 'tan('; refresh(); break;
+          case 'ln': current += 'ln('; refresh(); break;
+          case 'log': current += 'log('; refresh(); break;
+          case 'sqrt': current += 'sqrt('; refresh(); break;
+          case 'pow': current += '^('; refresh(); break;
+          case 'pow2': current += '^2'; refresh(); break;
+          case 'fact': current += '!'; refresh(); break;
+          case 'inv': current = '1/(' + current + ')'; refresh(); break;
+          case 'percent': current += '%'; refresh(); break;
+          case 'plusminus': if(current.startsWith('-')) current = current.slice(1); else current = '-' + current; refresh(); break;
+          case 'mod': current += ' mod '; refresh(); break;
+          case 'mc': memory = 0; break;
+          case 'mr': current += String(memory); refresh(); break;
+          case 'mplus': memory += evaluateSafe(current); break;
+          case 'mminus': memory -= evaluateSafe(current); break;
+          case null: break;
+        }
+      }
+
+      degToggle.addEventListener('click', ()=>{
+        angleMode = angleMode === 'DEG' ? 'RAD' : 'DEG';
+        degToggle.textContent = angleMode;
+      });
+
+      // keyboard support
+      window.addEventListener('keydown', (e)=>{
+        if (e.key === 'Enter'){ handleAction('equals'); e.preventDefault(); }
+        else if (e.key === 'Backspace'){ handleAction('del'); }
+        else if (/[0-9.+\-*/^()%]/.test(e.key)) { current += e.key; refresh(); }
+        else if (e.key === 'c' || e.key === 'C'){ handleAction('clear'); }
+      });
+
+      // -- expression evaluation (shunting-yard -> RPN) --
+      function evaluateSafe(str){
+        try{ return evaluateExpression(str); }catch(e){ return 0; }
+      }
+
+      function tokenize(s){
+        const tokens = [];
+        const re = /\s*([0-9]*\.\d+|[0-9]+\.?|pi|e|asin|acos|atan|sin|cos|tan|ln|log|sqrt|mod|[+\-*/^()%!])/ig;
+        let m;
+        let lastIndex = 0;
+        while((m = re.exec(s)) !== null){
+          tokens.push(m[1]);
+          lastIndex = re.lastIndex;
+        }
+        // handle cases like 2pi or number followed by function: insert *
+        const out = [];
+        for(let i=0;i<tokens.length;i++){
+          const t = tokens[i];
+          out.push(t);
+          if(i<tokens.length-1){
+            const a = t; const b = tokens[i+1];
+            if((isNumeric(a) || a === ')' || a === 'pi' || a === 'e' || a==='!') && (b==='(' || isIdentifier(b) || b==='pi' || b==='e')){
+              out.push('*');
+            }
+          }
+        }
+        return out;
+      }
+
+      function isNumeric(x){ return /^\d+(?:\.\d*)?$/.test(x); }
+      function isIdentifier(x){ return /^[a-zA-Z]+$/.test(x); }
+
+      const ops = {
+        '+':{prec:2,assoc:'L',fn:(a,b)=>a+b},
+        '-':{prec:2,assoc:'L',fn:(a,b)=>a-b},
+        '*':{prec:3,assoc:'L',fn:(a,b)=>a*b},
+        '/':{prec:3,assoc:'L',fn:(a,b)=>a/b},
+        'mod':{prec:3,assoc:'L',fn:(a,b)=>a % b},
+        '^':{prec:4,assoc:'R',fn:(a,b)=>Math.pow(a,b)}
+      };
+
+      function toRPN(tokens){
+        const out=[]; const stack=[];
+        for(let i=0;i<tokens.length;i++){
+          const t = tokens[i];
+          if(isNumeric(t) || t==='pi' || t==='e') { out.push(t); continue; }
+          if(isIdentifier(t)) { stack.push(t); continue; }
+          if (t === ',') continue;
+          if (t in ops){
+            while(stack.length){
+              const top = stack[stack.length-1];
+              if (top in ops && ((ops[top].prec > ops[t].prec) || (ops[top].prec === ops[t].prec && ops[t].assoc==='L'))){ out.push(stack.pop()); continue; }
+              break;
+            }
+            stack.push(t); continue;
+          }
+          if (t === '(') { stack.push(t); continue; }
+          if (t === ')'){
+            while(stack.length && stack[stack.length-1] !== '(') out.push(stack.pop());
+            if(stack.length && stack[stack.length-1] === '(') stack.pop();
+            if(stack.length && isIdentifier(stack[stack.length-1])) out.push(stack.pop());
+            continue;
+          }
+          if (t === '!'){ out.push('!'); continue; }
+        }
+        while(stack.length) out.push(stack.pop());
+        return out;
+      }
+
+      function evaluateExpression(str){
+        if(!str) return 0;
+        // replace percent: treat a% as (a/100)
+        str = str.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+        // auto-close open parentheses for preview
+        const opens = (str.match(/\(/g)||[]).length; const closes = (str.match(/\)/g)||[]).length;
+        if(opens>closes) str = str + ')'.repeat(opens-closes);
+        const tokens = tokenize(str);
+        const rpn = toRPN(tokens);
+        const stack = [];
+        for(const t of rpn){
+          if(isNumeric(t)) stack.push(parseFloat(t));
+          else if(t==='pi') stack.push(Math.PI);
+          else if(t==='e') stack.push(Math.E);
+          else if(t==='!'){
+            const a = stack.pop(); stack.push(factorial(a));
+          }
+          else if(t in ops){
+            const b = stack.pop(); const a = stack.pop(); stack.push(ops[t].fn(a,b));
+          } else if(isIdentifier(t)){
+            const fn = t.toLowerCase();
+            if(fn === 'sin' || fn==='cos' || fn==='tan' || fn==='asin' || fn==='acos' || fn==='atan'){
+              const a = stack.pop(); stack.push(callTrig(fn,a));
+            } else if(fn === 'ln'){
+              const a = stack.pop(); stack.push(Math.log(a));
+            } else if(fn === 'log'){
+              const a = stack.pop(); stack.push(Math.log10(a));
+            } else if(fn === 'sqrt'){
+              const a = stack.pop(); stack.push(Math.sqrt(a));
+            } else {
+              throw new Error('Unknown func '+fn);
+            }
+          } else {
+            throw new Error('Unexpected token '+t);
+          }
+        }
+        if(stack.length !== 1) throw new Error('Invalid expression');
+        return stack[0];
+      }
+
+      function callTrig(fn, a){
+        let rad = a;
+        if(angleMode === 'DEG') rad = a * Math.PI / 180;
+        switch(fn){
+          case 'sin': return Math.sin(rad);
+          case 'cos': return Math.cos(rad);
+          case 'tan': return Math.tan(rad);
+          case 'asin': return angleMode==='DEG' ? Math.asin(a) * 180/Math.PI : Math.asin(a);
+          case 'acos': return angleMode==='DEG' ? Math.acos(a) * 180/Math.PI : Math.acos(a);
+          case 'atan': return angleMode==='DEG' ? Math.atan(a) * 180/Math.PI : Math.atan(a);
+        }
+      }
+
+      function factorial(n){
+        n = Math.floor(n);
+        if (n < 0) return NaN;
+        if (n === 0 || n === 1) return 1;
+        let r = 1; for(let i=2;i<=n;i++) r*=i; return r;
+      }
+
+      // init
+      refresh();
+    })();
+  </script>
+</body>
+</html>
